@@ -1,0 +1,172 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Attendance Grade Calculator</title>
+<meta name="claude:search" content="A calculator where students enter how many classes they have missed and see their attendance grade. The course has 16 classes and 4 free passes, so the grade is out of 12. It shows a roll-sheet of 16 class boxes, passes used and remaining, and a large score and percentage.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Schibsted+Grotesk:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/*
+VOICE: clear, friendly, plain; a tool students check in ten seconds.
+IDEA: a teacher's attendance roll sheet: one row of 16 class boxes.
+PICTURE: the 16-box roll sheet filling in as absences rise, beside a large live grade.
+COLOUR and TYPE: stone ground, white panel, black ink, brick accent for counted absences; Schibsted Grotesk.
+LAYOUT: modest title, then one panel: input + roll sheet left, big grade right; stacks under 700px.
+*/
+:root{color-scheme:light dark;
+--bg:light-dark(#e7e4df,#171513);--panel:light-dark(#fff,#211f1c);--ink:light-dark(#14110f,#f1eee9);
+--mute:light-dark(#5f5a53,#a9a39a);--line:light-dark(#d4cfc7,#3a3631);--acc:light-dark(#c8371e,#ef6a50);
+--pass:light-dark(#8a847b,#8a847b);--ok:light-dark(#1f6f43,#5cc58a);--warn:light-dark(#9a6a00,#e5b23a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Schibsted Grotesk",system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,64px) max(5vw,16px);max-width:1240px;margin:0 auto}
+h1{font-size:clamp(32px,5vw,48px);line-height:1.05;margin:0 0 8px;text-wrap:balance;font-weight:700}
+.lede{color:var(--mute);margin:0 0 28px;max-width:62ch}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr)}
+.left{padding:clamp(20px,3vw,36px);border-inline-end:1px solid var(--line)}
+.right{padding:clamp(20px,3vw,36px);display:flex;flex-direction:column;justify-content:center}
+label{font-weight:600;display:block;margin-bottom:10px}
+.step{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.step button{width:48px;height:48px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:600 24px/1 inherit;cursor:pointer}
+.step button:hover{border-color:var(--ink)}
+.step input{width:96px;height:48px;font:600 22px inherit;text-align:center;border:1px solid var(--line);border-radius:10px;background:var(--panel);color:var(--ink)}
+button:focus-visible,input:focus-visible,.cls:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.err{color:var(--acc);font-size:14px;min-height:22px;margin:6px 0 0}
+.sheet{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px;margin:22px 0 14px}
+.cls{aspect-ratio:1;border-radius:8px;border:1.5px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:13px;color:var(--mute);background:var(--panel);cursor:pointer;padding:0;font-family:inherit;transition:background .2s,border-color .2s}
+.cls b{font-size:17px;color:var(--ink)}
+.cls.pass{background:light-dark(#efede9,#2c2925);border-color:var(--pass);border-style:dashed}
+.cls.pass b{color:var(--mute)}
+.cls.miss{background:var(--acc);border-color:var(--acc);color:#fff}
+.cls.miss b{color:#fff}
+.key{display:flex;gap:18px;flex-wrap:wrap;font-size:14px;color:var(--mute);margin:0}
+.key span{display:inline-flex;align-items:center;gap:6px}
+.sw{width:14px;height:14px;border-radius:4px;border:1.5px solid var(--line);display:inline-block}
+.sw.p{border:1.5px dashed var(--pass);background:light-dark(#efede9,#2c2925)}.sw.m{background:var(--acc);border-color:var(--acc)}
+.hint{font-size:14px;color:var(--mute);margin:10px 0 0}
+.big{font-size:clamp(56px,9vw,96px);font-weight:700;line-height:1;margin:6px 0 4px;white-space:nowrap}
+.score{font-size:22px;font-weight:600;margin:0 0 18px}
+.cap{color:var(--mute);margin:0;font-size:15px}
+dl{display:grid;grid-template-columns:1fr auto;gap:8px 16px;margin:0;border-top:1px solid var(--line);padding-top:16px}
+dt{color:var(--mute)}dd{margin:0;font-weight:600;text-align:right}
+.rules{margin-top:28px;color:var(--mute);font-size:15px;max-width:70ch}
+.rules h2{font-size:17px;color:var(--ink);margin:0 0 6px}
+.rules ul{margin:0;padding-inline-start:20px}
+@media(max-width:700px){.panel{grid-template-columns:1fr}.left{border-inline-end:0;border-bottom:1px solid var(--line)}}
+@media(max-width:420px){.sheet{gap:5px}.cls{font-size:11px}.cls b{font-size:14px}}
+@media(prefers-reduced-motion:reduce){.cls{transition:none}}
+</style>
+</head>
+<body>
+<main class="band">
+  <h1>Attendance grade calculator</h1>
+  <p class="lede">Enter how many classes you've missed. Your first 4 absences are free passes, so your grade is out of the remaining 12 classes.</p>
+
+  <section class="panel">
+    <div class="left">
+      <label for="missed">Classes missed</label>
+      <div class="step">
+        <button type="button" id="dec" aria-label="One fewer">−</button>
+        <input id="missed" type="number" inputmode="numeric" min="0" max="16" step="1" value="0">
+        <button type="button" id="inc" aria-label="One more">+</button>
+        <span class="cap">of 16</span>
+      </div>
+      <p class="err" id="err" role="alert"></p>
+
+      <div class="sheet" id="sheet" aria-label="Classes, 1 to 16"></div>
+      <p class="key">
+        <span><i class="sw"></i>Attended</span>
+        <span><i class="sw p"></i>Missed, free pass</span>
+        <span><i class="sw m"></i>Missed, counts against grade</span>
+      </p>
+      <p class="hint">Tip: you can also tap a class box to set your number of absences.</p>
+    </div>
+
+    <div class="right" aria-live="polite">
+      <p class="cap">Your attendance grade</p>
+      <div class="big" id="pct">100%</div>
+      <p class="score" id="score">12 / 12 points</p>
+      <dl>
+        <dt>Free passes used</dt><dd id="used">0 of 4</dd>
+        <dt>Free passes left</dt><dd id="left">4</dd>
+        <dt>Absences counted against you</dt><dd id="counted">0</dd>
+      </dl>
+    </div>
+  </section>
+
+  <div class="rules">
+    <h2>How it's calculated</h2>
+    <ul>
+      <li>There are 16 classes. The first 4 you miss don't affect your grade.</li>
+      <li>Each absence after your 4th takes off 1 point out of 12.</li>
+      <li>Grade = (12 − absences beyond 4) ÷ 12.</li>
+    </ul>
+  </div>
+</main>
+
+<script>
+{
+const TOTAL = 16, PASSES = 4, GRADED = TOTAL - PASSES;
+const $ = id => document.getElementById(id);
+const input = $('missed'), sheet = $('sheet');
+
+sheet.innerHTML = Array.from({length: TOTAL}, (_, i) =>
+  `<button type="button" class="cls" data-n="${i + 1}" aria-label="Set missed classes to ${i + 1}"><b>${i + 1}</b></button>`
+).join('');
+
+function colorFor(p) {
+  const css = getComputedStyle(document.documentElement);
+  if (p >= 90) return css.getPropertyValue('--ok');
+  if (p >= 70) return css.getPropertyValue('--warn');
+  return css.getPropertyValue('--acc');
+}
+
+function render() {
+  const raw = input.value.trim();
+  const m = Number(raw);
+  if (raw === '' || !Number.isInteger(m) || m < 0 || m > TOTAL) {
+    $('err').textContent = `Enter a whole number from 0 to ${TOTAL}.`;
+    return;
+  }
+  $('err').textContent = '';
+  const used = Math.min(m, PASSES), counted = Math.max(0, m - PASSES);
+  const pts = GRADED - counted, pct = pts / GRADED * 100;
+  const pctText = (Number.isInteger(pct) ? pct : pct.toFixed(1)) + '%';
+
+  $('pct').textContent = pctText;
+  $('pct').style.color = colorFor(pct);
+  $('score').textContent = `${pts} / ${GRADED} points`;
+  $('used').textContent = `${used} of ${PASSES}`;
+  $('left').textContent = PASSES - used;
+  $('counted').textContent = counted;
+
+  sheet.querySelectorAll('.cls').forEach((el, i) => {
+    el.classList.toggle('pass', i < m && i < PASSES);
+    el.classList.toggle('miss', i < m && i >= PASSES);
+  });
+  try { localStorage.setItem('att-missed', String(m)); } catch (e) {}
+}
+
+function set(n) { input.value = Math.max(0, Math.min(TOTAL, n)); render(); }
+
+$('dec').addEventListener('click', () => set((Number(input.value) || 0) - 1));
+$('inc').addEventListener('click', () => set((Number(input.value) || 0) + 1));
+input.addEventListener('input', render);
+sheet.addEventListener('click', e => {
+  const b = e.target.closest('.cls'); if (!b) return;
+  const n = Number(b.dataset.n);
+  set(Number(input.value) === n ? n - 1 : n);
+});
+new MutationObserver(render).observe(document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
+
+let saved = null;
+try { saved = localStorage.getItem('att-missed'); } catch (e) {}
+if (saved !== null && /^\d+$/.test(saved)) input.value = Math.min(TOTAL, Number(saved));
+render();
+}
+</script>
+</body>
+</html>
